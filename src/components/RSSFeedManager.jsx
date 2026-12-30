@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react'
 import { Plus, Trash2, Edit2, Check, X, Rss, AlertCircle } from 'lucide-react'
 import { api } from '../services/api'
 
-export default function RSSFeedManager({ user }) {
+export default function RSSFeedManager({ user, onFeedChanged }) {
   const [feeds, setFeeds] = useState([])
   const [loading, setLoading] = useState(true)
   const [showAddForm, setShowAddForm] = useState(false)
@@ -36,16 +36,17 @@ export default function RSSFeedManager({ user }) {
         await api.updateRSSFeed(editingId, formData)
       } else {
         const result = await api.addRSSFeed(formData)
-        // Show resolved URL if an X handle was converted
         if (result.resolved_url && result.resolved_url !== formData.url) {
           alert(`Feed added. X handle resolved to:\n${result.resolved_url}`)
         }
       }
       await loadFeeds()
       resetForm()
+      if (onFeedChanged) onFeedChanged()
     } catch (error) {
       console.error('Failed to save feed:', error)
-      alert('Failed to save feed. Please try again.')
+      const msg = error?.response?.data?.error || 'Failed to save feed. Please try again.'
+      alert(msg)
     }
   }
 
@@ -54,6 +55,7 @@ export default function RSSFeedManager({ user }) {
     try {
       await api.deleteRSSFeed(id)
       await loadFeeds()
+      if (onFeedChanged) onFeedChanged()
     } catch (error) {
       console.error('Failed to delete feed:', error)
       alert('Failed to delete feed. Please try again.')
@@ -216,7 +218,9 @@ export default function RSSFeedManager({ user }) {
                     </button>
                   </div>
                 </div>
-                <p className="text-sm text-gray-600 dark:text-gray-400 mb-2 truncate">{feed.url}</p>
+                <p className="text-sm text-gray-600 dark:text-gray-400 mb-2 truncate">
+                  {feed.url.startsWith('twitter://') ? `@${feed.url.replace('twitter://', '')}` : feed.url}
+                </p>
                 <span className="inline-block px-2 py-1 bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 text-xs rounded-full">
                   {feed.category}
                 </span>

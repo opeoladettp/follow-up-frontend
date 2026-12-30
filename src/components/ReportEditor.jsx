@@ -4,11 +4,13 @@ import { api } from '../services/api'
 import MediaGallery from './MediaGallery'
 
 // Proxy Google profile pictures through backend to avoid referrer/CORS issues
+const BACKEND_URL = import.meta.env.VITE_API_URL || ''
+
 function getDisplayAvatarUrl(url) {
   if (!url) return null
   if (url.startsWith('data:')) return url
   if (url.includes('googleusercontent.com') || url.includes('lh3.google')) {
-    return `/api/v1/rss/proxy-image?url=${encodeURIComponent(url)}`
+    return `${BACKEND_URL}/api/v1/rss/proxy-image?url=${encodeURIComponent(url)}`
   }
   return url
 }
@@ -21,6 +23,11 @@ export default function ReportEditor({ headline, onBack, user, onStoryCreated })
   const [voiceFile, setVoiceFile] = useState(null)
   const [voiceAudioUrl, setVoiceAudioUrl] = useState(null)
   const [cloningVoice, setCloningVoice] = useState(false)
+  // HeyGen IDs — pre-filled from saved user profile, editable inline
+  const [heygenAvatarId, setHeygenAvatarId] = useState(user?.heygen_avatar_id || '')
+  const [heygenVoiceId, setHeygenVoiceId] = useState(user?.heygen_voice_id || '')
+  const [savingHeygenIds, setSavingHeygenIds] = useState(false)
+  const [heygenIdsSaved, setHeygenIdsSaved] = useState(false)
   const [generating, setGenerating] = useState(false)
   const [saving, setSaving] = useState(false)
   const [reportId, setReportId] = useState(null)
@@ -70,15 +77,8 @@ export default function ReportEditor({ headline, onBack, user, onStoryCreated })
     }
   }, [thinkingProcess])
 
-  // Auto-save when script is generated
-  useEffect(() => {
-    if (script && !reportId && !saving) {
-      const timer = setTimeout(() => {
-        handleSaveReport()
-      }, 1000)
-      return () => clearTimeout(timer)
-    }
-  }, [script, reportId, saving])
+  // Auto-save when script is generated — disabled: we save explicitly after media generation
+  // (images would be empty if we saved here, before generateMedia() completes)
 
   const addThinkingStep = (step) => {
     setThinkingProcess(prev => [...prev, { ...step, timestamp: new Date() }])
@@ -92,13 +92,19 @@ export default function ReportEditor({ headline, onBack, user, onStoryCreated })
       addThinkingStep({ type: 'info', message: 'Analyzing headline and context...' })
       await new Promise(resolve => setTimeout(resolve, 800))
       
-      addThinkingStep({ type: 'info', message: 'Researching related information...' })
+      addThinkingStep({ type: 'info', message: 'Researching background and key figures...' })
+      await new Promise(resolve => setTimeout(resolve, 700))
+      
+      addThinkingStep({ type: 'info', message: 'Gathering context and historical significance...' })
       await new Promise(resolve => setTimeout(resolve, 600))
       
-      addThinkingStep({ type: 'info', message: 'Structuring news report format...' })
+      addThinkingStep({ type: 'info', message: 'Analyzing reactions and expert perspectives...' })
       await new Promise(resolve => setTimeout(resolve, 500))
       
-      addThinkingStep({ type: 'info', message: 'Generating script with Gemini AI...' })
+      addThinkingStep({ type: 'info', message: 'Structuring broadcast-ready script...' })
+      await new Promise(resolve => setTimeout(resolve, 400))
+      
+      addThinkingStep({ type: 'info', message: 'Generating full script with Gemini AI...' })
       
       const data = await api.generateNewsReport({
         headline_id: headline.id,
@@ -108,11 +114,43 @@ export default function ReportEditor({ headline, onBack, user, onStoryCreated })
         author_name: author || ''
       })
       
-      setScript(data.report)
+      const generatedScript = data.report
+      setScript(generatedScript)
       addThinkingStep({ type: 'success', message: 'Script generated successfully!' })
-      
-      // Generate media (images and reactions)
-      await generateMedia()
+
+      // Save report immediately (without images yet) to get a reportId
+      addThinkingStep({ type: 'info', message: 'Saving report...' })
+      let savedReportId = null
+      try {
+        setSaving(true)
+        const saved = await api.saveReport({
+          headline_id: headline.id,
+          title: headline.title,
+          script: generatedScript,
+          author: author || '',
+          images: []
+        })
+        savedReportId = saved.report_id
+        setReportId(savedReportId)
+        if (onStoryCreated) onStoryCreated()
+        addThinkingStep({ type: 'success', message: 'Report saved!' })
+      } catch (saveErr) {
+        console.error('Failed to save report:', saveErr)
+        addThinkingStep({ type: 'error', message: 'Failed to save report.' })
+      } finally {
+        setSaving(false)
+      }
+
+      // Generate media (images) — then patch the report with the images
+      const generatedImages = await generateMedia(generatedScript)
+      if (savedReportId && generatedImages && generatedImages.length > 0) {
+        try {
+          await api.updateReportImages(savedReportId, generatedImages)
+          addThinkingStep({ type: 'success', message: 'Images saved to report!' })
+        } catch (patchErr) {
+          console.error('Failed to patch images onto report:', patchErr)
+        }
+      }
     } catch (error) {
       console.error('Failed to generate report:', error)
       addThinkingStep({ type: 'error', message: 'Failed to generate report. Please try again.' })
@@ -122,49 +160,48 @@ export default function ReportEditor({ headline, onBack, user, onStoryCreated })
     }
   }
 
-  const generateMedia = async () => {
+  const generateMedia = async (scriptText) => {
     try {
       setGeneratingMedia(true)
       addThinkingStep({ type: 'info', message: 'Generating story images with Imagen AI...' })
       
-      // Call backend to generate real images with Imagen
       const response = await api.generateStoryMedia({
         title: headline.title,
-        description: script
+        description: scriptText || script
       })
       
+      let resultImages
       if (response.images && response.images.length > 0) {
-        setImages(response.images)
+        resultImages = response.images
         addThinkingStep({ type: 'success', message: `Generated ${response.images.length} images successfully!` })
       } else {
-        // Fallback to placeholder if no images generated
-        const mockImages = [
+        resultImages = [
           {
-            url: `https://picsum.photos/1024/768?random=${Math.random()}`,
+            url: `https://picsum.photos/seed/${encodeURIComponent(headline.title)}1/800/450`,
             description: `Illustration for: ${headline.title}`,
             type: 'story',
             source: 'placeholder'
           }
         ]
-        setImages(mockImages)
         addThinkingStep({ type: 'info', message: 'Using placeholder images' })
       }
       
+      setImages(resultImages)
       addThinkingStep({ type: 'info', message: 'Media generation complete' })
+      return resultImages
     } catch (error) {
       console.error('Failed to generate media:', error)
       addThinkingStep({ type: 'error', message: 'Failed to generate images. Using placeholders.' })
-      
-      // Fallback to placeholder images
-      const mockImages = [
+      const fallback = [
         {
-          url: `https://picsum.photos/1024/768?random=${Math.random()}`,
+          url: `https://picsum.photos/seed/${encodeURIComponent(headline.title)}1/800/450`,
           description: `Illustration for: ${headline.title}`,
           type: 'story',
           source: 'placeholder'
         }
       ]
-      setImages(mockImages)
+      setImages(fallback)
+      return fallback
     } finally {
       setGeneratingMedia(false)
     }
@@ -247,7 +284,8 @@ export default function ReportEditor({ headline, onBack, user, onStoryCreated })
         headline_id: headline.id,
         title: headline.title,
         script: script,
-        author: author
+        author: author,
+        images: images.length > 0 ? images : undefined
       })
       setReportId(data.report_id)
       // Notify parent to refresh stories list
@@ -262,17 +300,38 @@ export default function ReportEditor({ headline, onBack, user, onStoryCreated })
     }
   }
 
-  const handleDownloadImage = (image) => {
-    // Handle data URLs (base64 images)
-    if (image.url.startsWith('data:')) {
+  const handleDownloadImage = async (image) => {
+    try {
+      const filename = `story-image-${Date.now()}.jpg`
+      let downloadUrl
+
+      if (image.url.startsWith('data:')) {
+        // Base64 data URL — download directly
+        const link = document.createElement('a')
+        link.href = image.url
+        link.download = `${image.type || 'story'}-${Date.now()}.png`
+        document.body.appendChild(link)
+        link.click()
+        document.body.removeChild(link)
+        return
+      }
+
+      // Proxy through backend with download flag so Content-Disposition is set
+      downloadUrl = `${BACKEND_URL}/api/v1/rss/proxy-image?url=${encodeURIComponent(image.url)}&download=1&filename=${encodeURIComponent(filename)}`
+
+      const resp = await fetch(downloadUrl)
+      const blob = await resp.blob()
+      const blobUrl = URL.createObjectURL(blob)
       const link = document.createElement('a')
-      link.href = image.url
-      link.download = `${image.type}-${Date.now()}.png`
+      link.href = blobUrl
+      link.download = filename
       document.body.appendChild(link)
       link.click()
       document.body.removeChild(link)
-    } else {
-      // For regular URLs, open in new tab
+      URL.revokeObjectURL(blobUrl)
+    } catch (err) {
+      console.error('Download failed:', err)
+      // Last resort — open in new tab
       window.open(image.url, '_blank')
     }
   }
@@ -296,6 +355,15 @@ export default function ReportEditor({ headline, onBack, user, onStoryCreated })
       console.log('Starting video generation for report:', reportId)
       setVideoStatus('processing')
       setVideoErrorMsg('')
+
+      // Persist HeyGen IDs to user profile (fire-and-forget, non-blocking)
+      if (heygenAvatarId.trim() || heygenVoiceId.trim()) {
+        setSavingHeygenIds(true)
+        api.updateHeygenSettings(heygenAvatarId.trim(), heygenVoiceId.trim())
+          .then(() => { setHeygenIdsSaved(true); setTimeout(() => setHeygenIdsSaved(false), 3000) })
+          .catch(err => console.warn('Failed to save HeyGen IDs:', err))
+          .finally(() => setSavingHeygenIds(false))
+      }
       
       const avatarURL = avatarPreview || 'https://placeholder.com/avatar.jpg'
 
@@ -568,6 +636,20 @@ export default function ReportEditor({ headline, onBack, user, onStoryCreated })
                     <input type="file" accept="image/*" onChange={handleAvatarChange} className="hidden" />
                   </label>
                 </div>
+                {/* HeyGen Avatar ID — for users with a custom HeyGen avatar */}
+                <div className="mt-3">
+                  <label className="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1">
+                    HeyGen Avatar ID <span className="font-normal">(optional — overrides default avatar)</span>
+                  </label>
+                  <input
+                    type="text"
+                    value={heygenAvatarId}
+                    onChange={(e) => setHeygenAvatarId(e.target.value)}
+                    placeholder="e.g. Abigail_expressive_2024112501"
+                    className="w-full px-3 py-2 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg text-xs font-mono text-gray-900 dark:text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-gray-900 dark:focus:ring-white"
+                  />
+                  <p className="text-xs text-gray-400 mt-1">Find in HeyGen Studio → Avatars → your avatar</p>
+                </div>
               </div>
 
               {/* Voice Clone Upload */}
@@ -597,6 +679,30 @@ export default function ReportEditor({ headline, onBack, user, onStoryCreated })
                   </div>
                   <input type="file" accept="audio/*" onChange={(e) => { setVoiceFile(e.target.files[0] || null); setVoiceAudioUrl(null) }} className="hidden" />
                 </label>
+                {/* HeyGen Voice ID — for users with a cloned voice in HeyGen */}
+                <div className="mt-3">
+                  <label className="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1">
+                    HeyGen Voice ID <span className="font-normal">(optional — overrides default voice)</span>
+                  </label>
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="text"
+                      value={heygenVoiceId}
+                      onChange={(e) => setHeygenVoiceId(e.target.value)}
+                      placeholder="e.g. 2d5b0e6cf36f460aa7fc47e3eee4ba54"
+                      className="flex-1 px-3 py-2 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg text-xs font-mono text-gray-900 dark:text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-gray-900 dark:focus:ring-white"
+                    />
+                    {heygenIdsSaved && (
+                      <span className="flex items-center gap-1 text-xs text-green-600 whitespace-nowrap">
+                        <CheckCircle className="w-3.5 h-3.5" /> Saved
+                      </span>
+                    )}
+                    {savingHeygenIds && (
+                      <Loader2 className="w-3.5 h-3.5 text-gray-400 animate-spin flex-shrink-0" />
+                    )}
+                  </div>
+                  <p className="text-xs text-gray-400 mt-1">Find in HeyGen Studio → Voices → your cloned voice. IDs are saved to your profile on video generation.</p>
+                </div>
               </div>
 
               {/* Action Buttons */}
