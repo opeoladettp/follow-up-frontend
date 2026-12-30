@@ -186,27 +186,6 @@ export const api = {
     return response.data
   },
 
-  // Follow-up Stories
-  followStory: async (storyId) => {
-    const response = await apiClient.post(`/stories/${storyId}/follow`)
-    return response.data
-  },
-
-  unfollowStory: async (storyId) => {
-    const response = await apiClient.delete(`/stories/${storyId}/follow`)
-    return response.data
-  },
-
-  getFollowedStories: async () => {
-    const response = await apiClient.get('/stories/followed')
-    return response.data
-  },
-
-  addDevelopment: async (storyId, development) => {
-    const response = await apiClient.post(`/stories/${storyId}/developments`, development)
-    return response.data
-  },
-
   // Health
   getHealth: async () => {
     const response = await apiClient.get('/health')

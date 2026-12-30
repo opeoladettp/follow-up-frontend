@@ -1,13 +1,11 @@
 import { useState, useEffect } from 'react'
-import { X, Calendar, ExternalLink, Clock, Video, FileText, Image as ImageIcon, Play, Loader2, BookmarkPlus, BookmarkCheck } from 'lucide-react'
+import { X, Calendar, ExternalLink, Clock, Video, FileText, Image as ImageIcon, Play, Loader2 } from 'lucide-react'
 import { format } from 'date-fns'
 import { api } from '../services/api'
 
 export default function StoryPanel({ story, onClose }) {
   const [report, setReport] = useState(null)
   const [loadingReport, setLoadingReport] = useState(true)
-  const [followed, setFollowed] = useState(false)
-  const [followLoading, setFollowLoading] = useState(false)
 
   const developments = story.context?.developments || []
   const script = story.description || ''
@@ -26,38 +24,6 @@ export default function StoryPanel({ story, onClose }) {
     }
     if (story.title) fetchReport()
   }, [story.title])
-
-  useEffect(() => {
-    const checkFollowed = async () => {
-      try {
-        const data = await api.getFollowedStories()
-        const followedStories = data.stories || []
-        const storyId = story._id || story.id
-        setFollowed(followedStories.some(s => (s.id || s._id) === storyId))
-      } catch {
-        // not critical — leave followed as false
-      }
-    }
-    if (story._id || story.id) checkFollowed()
-  }, [story._id, story.id])
-
-  const handleFollowToggle = async () => {
-    const storyId = story._id || story.id
-    setFollowLoading(true)
-    try {
-      if (followed) {
-        await api.unfollowStory(storyId)
-        setFollowed(false)
-      } else {
-        await api.followStory(storyId)
-        setFollowed(true)
-      }
-    } catch {
-      // silently ignore — UI stays at current state
-    } finally {
-      setFollowLoading(false)
-    }
-  }
 
   const videoURL = report?.video_url || ''
   const images = report?.images || []
@@ -83,32 +49,12 @@ export default function StoryPanel({ story, onClose }) {
               <p className="text-sm text-gray-500 mt-1">By {report.author}</p>
             )}
           </div>
-          <div className="flex items-center gap-2 flex-shrink-0">
-            <button
-              onClick={handleFollowToggle}
-              disabled={followLoading}
-              className={`flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium rounded-lg transition-colors disabled:opacity-50 ${
-                followed
-                  ? 'bg-brand-primary text-white hover:bg-brand-primary-dark'
-                  : 'border border-gray-300 text-gray-600 hover:bg-gray-50'
-              }`}
-            >
-              {followLoading ? (
-                <Loader2 className="w-4 h-4 animate-spin" />
-              ) : followed ? (
-                <BookmarkCheck className="w-4 h-4" />
-              ) : (
-                <BookmarkPlus className="w-4 h-4" />
-              )}
-              {followed ? 'Following' : 'Follow'}
-            </button>
-            <button
-              onClick={onClose}
-              className="p-2 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-lg transition-colors flex-shrink-0"
-            >
-              <X className="w-5 h-5 text-gray-500" />
-            </button>
-          </div>
+          <button
+            onClick={onClose}
+            className="p-2 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-lg transition-colors flex-shrink-0"
+          >
+            <X className="w-5 h-5 text-gray-500" />
+          </button>
         </div>
       </div>
 

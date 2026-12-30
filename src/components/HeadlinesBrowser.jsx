@@ -74,7 +74,7 @@ export default function HeadlinesBrowser({ onSelectHeadline, cachedHeadlines, on
       )
     }
 
-    // Source filter
+    // Source filter — headline.source is set to the DB feed name by the backend
     if (selectedSource !== 'all') {
       filtered = filtered.filter(h => h.source === selectedSource)
     }
@@ -137,10 +137,12 @@ export default function HeadlinesBrowser({ onSelectHeadline, cachedHeadlines, on
 
   const hasActiveFilters = searchQuery || selectedSource !== 'all' || dateFilter !== 'all' || sortBy !== 'date-desc'
 
-  // Get unique sources ΓÇö from DB feeds + any sources in headlines
-  const headlineSources = new Set(headlines.map(h => h.source))
-  const feedSources = feeds.map(f => f.name)
-  const allSources = ['all', ...new Set([...feedSources, ...headlineSources])]
+  // Build source options from DB feeds only — use feed name as label
+  const feedSourceOptions = feeds.map(f => ({
+    label: f.name,
+    value: f.name,
+  }))
+  const allSources = ['all', ...feedSourceOptions.map(f => f.label)]
 
   return (
     <div className="flex-1 flex flex-col h-full bg-white dark:bg-gray-900">
