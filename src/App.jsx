@@ -7,6 +7,7 @@ import HeadlinesBrowser from './components/HeadlinesBrowser'
 import ReportEditor from './components/ReportEditor'
 import RSSFeedManager from './components/RSSFeedManager'
 import AdminPanel from './components/AdminPanel'
+import FollowUpStories from './components/FollowUpStories'
 import { api } from './services/api'
 import './styles/brand.css'
 
@@ -22,14 +23,12 @@ function App() {
   const [headlinesLoading, setHeadlinesLoading] = useState(false)
 
   useEffect(() => {
-    // Check if user is already logged in
     const storedUser = localStorage.getItem('user')
     if (storedUser) {
       try {
         const parsedUser = JSON.parse(storedUser)
         setUser(parsedUser)
         loadStories()
-        // Preload headlines on app start
         loadHeadlines()
       } catch (error) {
         console.error('Failed to parse stored user:', error)
@@ -42,11 +41,13 @@ function App() {
     }
   }, [])
 
-  const loadHeadlines = async () => {
-    if (headlinesCache) return // Already cached
-    
+  const loadHeadlines = async (force = false) => {
+    if (headlinesCache && !force) return
     try {
       setHeadlinesLoading(true)
+      if (force) {
+        try { await api.refreshHeadlines() } catch {}
+      }
       const data = await api.getRSSHeadlines()
       setHeadlinesCache(data.headlines || [])
     } catch (error) {
@@ -144,14 +145,12 @@ function App() {
     setMode('admin')
   }
 
-  // Show login screen if not authenticated
   if (!user) {
     return <GoogleAuth onLoginSuccess={handleLoginSuccess} />
   }
 
   return (
     <div className="flex h-screen bg-gray-50 dark:bg-gray-900">
-      {/* Gemini-style Sidebar */}
       <GeminiSidebar
         stories={stories}
         selectedStory={selectedStory}
@@ -168,7 +167,6 @@ function App() {
         onLogout={handleLogout}
       />
 
-      {/* Main Content */}
       <div className="flex-1 flex flex-col overflow-hidden">
         {/* Top Navigation Bar */}
         <div className="bg-white dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700 px-4 sm:px-6 py-3 flex items-center justify-between">
@@ -181,16 +179,7 @@ function App() {
             {mode === 'rss-manager' && 'RSS Feed Management'}
             {mode === 'admin' && 'User Management'}
           </h2>
-          
-          {user.role === 'admin' && mode !== 'admin' && (
-            <button
-              onClick={handleManageUsers}
-              className="px-3 sm:px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors text-sm"
-            >
-              Manage Users
-            </button>
-          )}
-          
+
           {(user.role === 'editor' || user.role === 'admin') && mode === 'headlines' && (
             <button
               onClick={handleManageRSSFeeds}
@@ -200,7 +189,7 @@ function App() {
               <span className="sm:hidden">Manage</span>
             </button>
           )}
-          
+
           {mode === 'rss-manager' && (
             <button
               onClick={handleBrowseHeadlines}
@@ -214,10 +203,7 @@ function App() {
         {/* Content Area */}
         <div className="flex-1 overflow-hidden">
           {mode === 'story' && selectedStory ? (
-            <StoryPanel
-              story={selectedStory}
-              onClose={handleNewStory}
-            />
+            <StoryPanel story={selectedStory} onClose={handleNewStory} />
           ) : mode === 'headlines' ? (
             <HeadlinesBrowser
               onSelectHeadline={handleSelectHeadline}
@@ -232,15 +218,13 @@ function App() {
               onStoryCreated={loadStories}
             />
           ) : mode === 'followup' ? (
-            <div className="flex items-center justify-center h-full">
-              <div className="text-center">
-                <h3 className="text-xl font-semibold text-gray-900 mb-2">Follow-up Stories</h3>
-                <p className="text-gray-600">Track ongoing stories and their developments</p>
-                <p className="text-sm text-gray-500 mt-4">Coming soon...</p>
-              </div>
-            </div>
+            <FollowUpStories
+              user={user}
+              onSelectStory={handleSelectStory}
+              onOpenEditor={handleOpenEditor}
+            />
           ) : mode === 'rss-manager' ? (
-            <RSSFeedManager user={user} />
+            <RSSFeedManager user={user} onFeedChanged={() => loadHeadlines(true)} />
           ) : mode === 'admin' ? (
             <AdminPanel />
           ) : (

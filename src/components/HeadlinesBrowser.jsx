@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+﻿import { useState, useEffect } from 'react'
 import { Newspaper, RefreshCw, Sparkles, ChevronRight, Filter, Search, X, Calendar, Tag } from 'lucide-react'
 import { api } from '../services/api'
 
@@ -137,7 +137,7 @@ export default function HeadlinesBrowser({ onSelectHeadline, cachedHeadlines, on
 
   const hasActiveFilters = searchQuery || selectedSource !== 'all' || dateFilter !== 'all' || sortBy !== 'date-desc'
 
-  // Get unique sources — from DB feeds + any sources in headlines
+  // Get unique sources ΓÇö from DB feeds + any sources in headlines
   const headlineSources = new Set(headlines.map(h => h.source))
   const feedSources = feeds.map(f => f.name)
   const allSources = ['all', ...new Set([...feedSources, ...headlineSources])]

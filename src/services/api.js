@@ -129,6 +129,21 @@ export const api = {
     return response.data
   },
 
+  getReportByTitle: async (title) => {
+    const response = await apiClient.get('/rss/report-by-title', { params: { title } })
+    return response.data
+  },
+
+  refreshHeadlines: async () => {
+    const response = await apiClient.post('/rss/refresh-headlines')
+    return response.data
+  },
+
+  updateReportImages: async (reportId, images) => {
+    const response = await apiClient.patch(`/rss/report/${reportId}/images`, { images })
+    return response.data
+  },
+
   generateVideo: async (data) => {
     const response = await apiClient.post('/rss/generate-video', data)
     return response.data
@@ -151,6 +166,15 @@ export const api = {
     return response.data
   },
 
+  // HeyGen settings (per-user avatar & voice)
+  updateHeygenSettings: async (avatarID, voiceID) => {
+    const response = await apiClient.put('/auth/me/heygen', {
+      heygen_avatar_id: avatarID,
+      heygen_voice_id: voiceID,
+    })
+    return response.data
+  },
+
   // Admin - User Management
   getAllUsers: async () => {
     const response = await apiClient.get('/admin/users')
@@ -159,6 +183,27 @@ export const api = {
 
   updateUserRole: async (userId, role) => {
     const response = await apiClient.put(`/admin/users/${userId}/role`, { role })
+    return response.data
+  },
+
+  // Follow-up Stories
+  followStory: async (storyId) => {
+    const response = await apiClient.post(`/stories/${storyId}/follow`)
+    return response.data
+  },
+
+  unfollowStory: async (storyId) => {
+    const response = await apiClient.delete(`/stories/${storyId}/follow`)
+    return response.data
+  },
+
+  getFollowedStories: async () => {
+    const response = await apiClient.get('/stories/followed')
+    return response.data
+  },
+
+  addDevelopment: async (storyId, development) => {
+    const response = await apiClient.post(`/stories/${storyId}/developments`, development)
     return response.data
   },
 
