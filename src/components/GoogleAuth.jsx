@@ -46,7 +46,10 @@ export default function GoogleAuth({ onLoginSuccess }) {
             {/* Logo and Title */}
             <div className="text-center space-y-3">
               <div className="flex justify-center">
-                <img src="/logo.png" alt="FollowUp Logo" className="h-16 w-auto" />
+                <picture>
+                  <source srcSet="/logo-light.png" media="(prefers-color-scheme: dark)" />
+                  <img src="/logo.png" alt="FollowUp Logo" className="h-16 w-auto" />
+                </picture>
               </div>
               <h1 className="text-3xl font-bold text-gray-900">FollowUpMedium</h1>
               <p className="text-gray-600">AI-Powered News Tracking & Reporting</p>

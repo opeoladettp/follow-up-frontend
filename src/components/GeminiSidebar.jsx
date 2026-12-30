@@ -3,15 +3,12 @@ import {
   Menu, 
   Plus, 
   Newspaper, 
-  X, 
   Rss, 
   Clock,
   ChevronLeft,
-  User,
   LogOut,
   Shield
 } from 'lucide-react'
-import { formatDistanceToNow } from 'date-fns'
 
 export default function GeminiSidebar({ 
   stories, 
@@ -75,14 +72,20 @@ export default function GeminiSidebar({
         {/* Header */}
         <div className="p-4 border-b border-gray-200 dark:border-gray-800 flex-shrink-0 flex items-center justify-between">
           {isOpen && (
-            <img src="/logo.png" alt="FollowUp" className="h-24 object-contain" />
+            <picture>
+              <source srcSet="/logo-light.png" media="(prefers-color-scheme: dark)" />
+              <img src="/logo.png" alt="FollowUp" className="h-24 object-contain" />
+            </picture>
           )}
           <button
             onClick={onToggle}
             className="p-2 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-lg transition-colors"
             title={isOpen ? "Collapse sidebar" : "Expand sidebar"}
           >
-            {isOpen ? <ChevronLeft className="w-5 h-5 text-gray-700 dark:text-gray-300" /> : <Menu className="w-5 h-5 text-gray-700 dark:text-gray-300" />}
+            {isOpen
+              ? <ChevronLeft className="w-5 h-5 text-gray-700 dark:text-gray-300" />
+              : <Menu className="w-5 h-5 text-gray-700 dark:text-gray-300" />
+            }
           </button>
         </div>
 
@@ -101,7 +104,7 @@ export default function GeminiSidebar({
               <Plus className="w-5 h-5" />
               <span>New story</span>
             </a>
-            
+
             <a
               href="#"
               onClick={(e) => { e.preventDefault(); onBrowseHeadlines(); }}
@@ -114,7 +117,7 @@ export default function GeminiSidebar({
               <Rss className="w-5 h-5" />
               <span>Headlines</span>
             </a>
-            
+
             <a
               href="#"
               onClick={(e) => { e.preventDefault(); onFollowUpStories(); }}
@@ -134,8 +137,8 @@ export default function GeminiSidebar({
                 onClick={(e) => { e.preventDefault(); onManageUsers(); }}
                 className={`w-full flex items-center gap-3 px-4 py-3 rounded-lg transition-all ${
                   currentMode === 'admin'
-                    ? 'bg-red-600 text-white font-medium shadow-md'
-                    : 'text-gray-700 dark:text-gray-300 hover:text-white hover:bg-red-600'
+                    ? 'bg-brand-primary text-white font-medium shadow-md'
+                    : 'text-gray-700 dark:text-gray-300 hover:text-white hover:bg-brand-primary'
                 }`}
               >
                 <Shield className="w-5 h-5" />
@@ -165,15 +168,20 @@ export default function GeminiSidebar({
                     key={story._id || story.id}
                     onClick={() => onSelectStory(story)}
                     className={`
-                      w-full text-left px-2 py-1 transition-all text-xs truncate
-                      ${selectedStory?._id === story._id || selectedStory?.id === story.id
-                        ? 'bg-brand-primary text-white' 
-                        : 'hover:bg-gray-100 dark:hover:bg-gray-800 text-gray-700 dark:text-gray-300'
+                      w-full text-left px-2 py-1 transition-all text-xs flex items-center gap-1 min-w-0
+                      ${(selectedStory?.id && selectedStory.id === story.id)
+                        ? 'text-brand-primary font-medium'
+                        : 'text-gray-700 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white'
                       }
                     `}
                     title={story.title}
                   >
-                    {story.title}
+                    <span className="truncate flex-1">{story.title}</span>
+                    {story.created_at && (
+                      <span className="flex-shrink-0 text-gray-400 dark:text-gray-500 text-[10px]">
+                        {new Date(story.created_at).toLocaleDateString('en-GB', { day: '2-digit', month: 'short' })}
+                      </span>
+                    )}
                   </button>
                 ))}
                 {loadingMore && (
@@ -227,7 +235,7 @@ export default function GeminiSidebar({
               className="p-3 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-lg transition-colors"
               title="New story"
             >
-              <Plus className="w-5 h-5 text-gray-700 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white" />
+              <Plus className="w-5 h-5 text-gray-700 dark:text-gray-300" />
             </a>
             <a
               href="#"
@@ -235,7 +243,7 @@ export default function GeminiSidebar({
               className="p-3 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-lg transition-colors"
               title="Headlines"
             >
-              <Rss className="w-5 h-5 text-gray-700 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white" />
+              <Rss className="w-5 h-5 text-gray-700 dark:text-gray-300" />
             </a>
             <a
               href="#"
@@ -243,7 +251,7 @@ export default function GeminiSidebar({
               className="p-3 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-lg transition-colors"
               title="Follow-up stories"
             >
-              <Clock className="w-5 h-5 text-gray-700 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white" />
+              <Clock className="w-5 h-5 text-gray-700 dark:text-gray-300" />
             </a>
           </div>
         )}
