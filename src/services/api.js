@@ -61,6 +61,27 @@ export const api = {
     return response.data
   },
 
+  // Follow-up Stories
+  getFollowedStories: async () => {
+    const response = await apiClient.get('/stories/followed')
+    return response.data
+  },
+
+  followStory: async (storyId) => {
+    const response = await apiClient.post(`/stories/${storyId}/follow`)
+    return response.data
+  },
+
+  unfollowStory: async (storyId) => {
+    const response = await apiClient.delete(`/stories/${storyId}/follow`)
+    return response.data
+  },
+
+  addDevelopment: async (storyId, developmentData) => {
+    const response = await apiClient.post(`/stories/${storyId}/developments`, developmentData)
+    return response.data
+  },
+
   // RSS Feed Management (Editor/Admin only)
   getRSSFeeds: async () => {
     const response = await apiClient.get('/rss/feeds')

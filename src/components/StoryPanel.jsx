@@ -1,14 +1,47 @@
 import { useState, useEffect } from 'react'
-import { X, Calendar, ExternalLink, Clock, Video, FileText, Image as ImageIcon, Play, Loader2 } from 'lucide-react'
+import { X, Calendar, ExternalLink, Clock, Video, FileText, Image as ImageIcon, Play, Loader2, BookmarkPlus, BookmarkCheck } from 'lucide-react'
 import { format } from 'date-fns'
 import { api } from '../services/api'
 
 export default function StoryPanel({ story, onClose }) {
   const [report, setReport] = useState(null)
   const [loadingReport, setLoadingReport] = useState(true)
+  const [isFollowed, setIsFollowed] = useState(false)
+  const [followLoading, setFollowLoading] = useState(false)
 
   const developments = story.context?.developments || []
   const script = story.description || ''
+  const storyId = story._id || story.id
+
+  useEffect(() => {
+    const checkFollowed = async () => {
+      try {
+        const data = await api.getFollowedStories()
+        const followed = (data.stories || []).some(s => (s._id || s.id) === storyId)
+        setIsFollowed(followed)
+      } catch {
+        // not critical
+      }
+    }
+    if (storyId) checkFollowed()
+  }, [storyId])
+
+  const handleFollowToggle = async () => {
+    setFollowLoading(true)
+    try {
+      if (isFollowed) {
+        await api.unfollowStory(storyId)
+        setIsFollowed(false)
+      } else {
+        await api.followStory(storyId)
+        setIsFollowed(true)
+      }
+    } catch (err) {
+      console.error('Follow toggle failed:', err)
+    } finally {
+      setFollowLoading(false)
+    }
+  }
 
   useEffect(() => {
     const fetchReport = async () => {
@@ -49,6 +82,23 @@ export default function StoryPanel({ story, onClose }) {
               <p className="text-sm text-gray-500 mt-1">By {report.author}</p>
             )}
           </div>
+          <button
+            onClick={handleFollowToggle}
+            disabled={followLoading}
+            className={`p-2 rounded-lg transition-colors flex-shrink-0 ${
+              isFollowed
+                ? 'bg-orange-100 text-orange-600 hover:bg-orange-200 dark:bg-orange-900/30 dark:text-orange-400'
+                : 'hover:bg-gray-100 dark:hover:bg-gray-800 text-gray-500'
+            }`}
+            title={isFollowed ? 'Unfollow story' : 'Follow story'}
+          >
+            {followLoading
+              ? <Loader2 className="w-5 h-5 animate-spin" />
+              : isFollowed
+                ? <BookmarkCheck className="w-5 h-5" />
+                : <BookmarkPlus className="w-5 h-5" />
+            }
+          </button>
           <button
             onClick={onClose}
             className="p-2 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-lg transition-colors flex-shrink-0"
