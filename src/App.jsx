@@ -7,6 +7,7 @@ import HeadlinesBrowser from './components/HeadlinesBrowser'
 import ReportEditor from './components/ReportEditor'
 import RSSFeedManager from './components/RSSFeedManager'
 import AdminPanel from './components/AdminPanel'
+import FollowUpStories from './components/FollowUpStories'
 import { api } from './services/api'
 import './styles/brand.css'
 
@@ -217,13 +218,7 @@ function App() {
               onStoryCreated={loadStories}
             />
           ) : mode === 'followup' ? (
-            <div className="flex items-center justify-center h-full">
-              <div className="text-center">
-                <h3 className="text-xl font-semibold text-gray-900 mb-2">Follow-up Stories</h3>
-                <p className="text-gray-600">Track ongoing stories and their developments</p>
-                <p className="text-sm text-gray-500 mt-4">Coming soon...</p>
-              </div>
-            </div>
+            <FollowUpStories user={user} onSelectStory={handleSelectStory} onOpenEditor={handleOpenEditor} />
           ) : mode === 'rss-manager' ? (
             <RSSFeedManager user={user} onFeedChanged={() => loadHeadlines(true)} />
           ) : mode === 'admin' ? (
